@@ -1,6 +1,16 @@
 const statuses = ["bosh", "band", "tozalash", "remont"];
 const korpusValues = ["A", "B"];
 
+const websitePricesSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["oddiy", "chetEllik"],
+  properties: {
+    oddiy: { type: ["number", "null"], minimum: 0 },
+    chetEllik: { type: ["number", "null"], minimum: 0 },
+  },
+};
+
 const createRoomSchema = {
   type: "object",
   additionalProperties: false,
@@ -20,6 +30,7 @@ const createRoomSchema = {
         chetEllik: { type: "number", minimum: 0 },
       },
     },
+    websitePrices: websitePricesSchema,
     description: { type: "string" },
     status: { type: "string", enum: statuses },
     repairReason: { type: "string", minLength: 1, maxLength: 500 },
@@ -44,6 +55,7 @@ const updateRoomSchema = {
         chetEllik: { type: "number", minimum: 0 },
       },
     },
+    websitePrices: websitePricesSchema,
     description: { type: "string" },
     status: { type: "string", enum: statuses },
     repairReason: { type: "string", minLength: 1, maxLength: 500 },

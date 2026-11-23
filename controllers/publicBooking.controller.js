@@ -1,3 +1,4 @@
+const { getWebsitePrices, getWebsiteRate } = require("../utils/websitePrices");
 const Guest = require("../model/Guest");
 const Room = require("../model/Room");
 const PublicBookingRequest = require("../model/PublicBookingRequest");
@@ -121,6 +122,20 @@ const downloadPublicBookingPdf = async (req, res) => {
     const booking = await findPublicBooking(req.params.token);
     if (!booking) return response.notFound(res, "Bron topilmadi yoki havola yaroqsiz");
     return writeBookingPdf({ res, booking });
+  } catch (error) {
+    return response.serverError(res, error.message);
+  }
+};
+
+const getPublicRooms = async (_, res) => {
+  try {
+    const rooms = await Room.find({ status: { $ne: "remont" } })
+      .select("roomNumber korpus floor category capacity status prices websitePrices images description")
+      .sort({ korpus: 1, floor: 1, roomNumber: 1 }).lean();
+    return response.success(res, "Sayt xonalari", rooms.map(({ websitePrices, ...room }) => ({
+      ...room,
+      prices: getWebsitePrices({ ...room, websitePrices }),
+    })));
   } catch (error) {
     return response.serverError(res, error.message);
   }
@@ -265,13 +280,12 @@ const createPublicBooking = async (req, res) => {
       if (categoryRegex) roomFilter.category = categoryRegex;
       if (selection.capacity > 0) roomFilter.capacity = selection.capacity;
       else if (selection.count === 1) roomFilter.capacity = { $gte: guestsCount };
-      if (selection.rate > 0) {
-        roomFilter[`prices.${guestType === "chetellik" ? "chetEllik" : "oddiy"}`] = selection.rate;
-      }
       // eslint-disable-next-line no-await-in-loop
       const rooms = await Room.find(roomFilter).sort({ floor: 1, roomNumber: 1 }).lean();
       let found = 0;
       for (const room of rooms) {
+        if (selection.rate > 0 && getWebsiteRate(room, guestType) !== selection.rate) continue;
+        if (selectedRooms.some((selected) => String(selected._id) === String(room._id))) continue;
         // eslint-disable-next-line no-await-in-loop
         const conflict = await hasRoomStayConflict({ roomId: room._id, stayStart: checkIn, stayEnd: checkoutDueAt });
         if (!conflict) {
@@ -294,11 +308,7 @@ const createPublicBooking = async (req, res) => {
     }
 
     const guestDocuments = selectedRooms.map((selectedRoom, index) => {
-      const dailyRate = Number(
-        guestType === "chetellik"
-          ? selectedRoom.prices?.chetEllik
-          : selectedRoom.prices?.oddiy,
-      ) || 0;
+      const dailyRate = getWebsiteRate(selectedRoom, guestType);
       return {
       firstname,
       lastname,
@@ -384,6 +394,7 @@ const createPublicBooking = async (req, res) => {
 };
 
 module.exports = {
+  getPublicRooms,
   createPublicBooking,
   getPublicRoomAvailability,
   getPublicBookingConfirmation,

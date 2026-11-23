@@ -18,6 +18,7 @@ const parseMultipartPayload = (payload) => {
     if (typeof parsed[key] === "string") parsed[key] = Number(parsed[key]);
   });
   if (typeof parsed.prices === "string") parsed.prices = JSON.parse(parsed.prices);
+  if (typeof parsed.websitePrices === "string") parsed.websitePrices = JSON.parse(parsed.websitePrices);
   return parsed;
 };
 
@@ -65,6 +66,7 @@ const roomSnapshot = (room) => {
     category: item.category,
     capacity: item.capacity,
     prices: item.prices,
+    websitePrices: item.websitePrices,
     status: item.status,
     activeGuestsCount: item.activeGuestsCount,
   };
@@ -255,7 +257,8 @@ const updateRoom = async (req, res) => {
     }
     const after = roomSnapshot(nextRoom);
     const priceChanged =
-      JSON.stringify(before?.prices || null) !== JSON.stringify(after?.prices || null);
+      JSON.stringify(before?.prices || null) !== JSON.stringify(after?.prices || null) ||
+      JSON.stringify(before?.websitePrices || null) !== JSON.stringify(after?.websitePrices || null);
 
     await writeAuditLog(req, {
       action: priceChanged ? "ROOM_PRICE_UPDATED" : "ROOM_UPDATED",
@@ -268,6 +271,7 @@ const updateRoom = async (req, res) => {
       after,
       changes: {
         prices: { from: before?.prices, to: after?.prices },
+        websitePrices: { from: before?.websitePrices, to: after?.websitePrices },
         status: { from: before?.status, to: after?.status },
         capacity: { from: before?.capacity, to: after?.capacity },
         category: { from: before?.category, to: after?.category },

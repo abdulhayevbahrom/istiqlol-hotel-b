@@ -10,6 +10,7 @@ const notfound = require("./middleware/notfound.middleware");
 const router = require("./routes/router");
 const authMiddleware = require("./middleware/AuthMiddleware");
 const {
+  getPublicRooms,
   createPublicBooking,
   getPublicRoomAvailability,
   getPublicBookingConfirmation,
@@ -95,6 +96,7 @@ const requireAllowedClientOrigin = (req, res, next) => {
 app.use(["/api", "/uploads"], requireAllowedClientOrigin);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.get("/api/rooms", getRooms);
+app.get("/api/public/rooms", getPublicRooms);
 app.get("/api/public/room-categories", getPublicRoomCategories);
 app.get("/api/public/room-availability", getPublicRoomAvailability);
 app.get("/api/public/booking/:token", getPublicBookingConfirmation);

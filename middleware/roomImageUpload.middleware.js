@@ -65,6 +65,7 @@ const uploadRoomImages = (req, res, next) => {
 const parseRoomMultipartBody = (req, res, next) => {
   try {
     if (typeof req.body.prices === "string") req.body.prices = JSON.parse(req.body.prices);
+    if (typeof req.body.websitePrices === "string") req.body.websitePrices = JSON.parse(req.body.websitePrices);
     return next();
   } catch (_) {
     removeUploadedFiles(req.files);

@@ -52,6 +52,10 @@ const roomSchema = new mongoose.Schema(
       oddiy: { type: Number, required: true, min: 0 },
       chetEllik: { type: Number, required: true, min: 0 },
     },
+    websitePrices: {
+      oddiy: { type: Number, min: 0, default: null },
+      chetEllik: { type: Number, min: 0, default: null },
+    },
     description: {
       type: String,
       trim: true,

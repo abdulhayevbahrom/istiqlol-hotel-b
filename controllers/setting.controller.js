@@ -1,3 +1,4 @@
+const { getWebsitePrices } = require("../utils/websitePrices");
 const Setting = require("../model/Setting");
 const Room = require("../model/Room");
 const response = require("../utils/response");
@@ -190,7 +191,7 @@ const getPublicRoomCategories = async (_, res) => {
         .map((item) => [item.category, item.images]),
     );
     const rooms = await Room.find({ status: { $ne: "remont" } })
-      .select("category capacity prices images")
+      .select("category capacity prices websitePrices images")
       .lean();
     const groups = new Map();
 
@@ -205,8 +206,9 @@ const getPublicRoomCategories = async (_, res) => {
         count: 0,
         images: imageMap.get(category) || [],
       };
-      const localPrice = Number(room?.prices?.oddiy || 0);
-      const foreignPrice = Number(room?.prices?.chetEllik || 0);
+      const websitePrices = getWebsitePrices(room);
+      const localPrice = websitePrices.oddiy;
+      const foreignPrice = websitePrices.chetEllik;
       groups.set(category, {
         ...current,
         minLocalPrice:

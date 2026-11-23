@@ -84,6 +84,39 @@ const compareRoomRows = (a, b) => {
   });
 };
 
+const groupDailyGuestRows = (rows, { byOrganization = false } = {}) => {
+  const sourceRows = byOrganization
+    ? rows.filter((guest) => String(guest.organization || "").trim())
+      .map((guest) => ({ ...guest, organization: String(guest.organization).trim() }))
+    : rows;
+  return Array.from(
+    sourceRows.reduce((rooms, guest) => {
+      const roomKey = String(guest.roomId || guest.roomNumber || "");
+      const key = byOrganization ? JSON.stringify([roomKey, guest.organization]) : roomKey;
+      const current = rooms.get(key);
+      if (!current) {
+        rooms.set(key, { ...guest, fullName: [guest.fullName] });
+        return rooms;
+      }
+      current.fullName.push(guest.fullName);
+      current.guestCount += guest.guestCount;
+      current.openingPrepayment += guest.openingPrepayment;
+      current.openingDebt += guest.openingDebt;
+      current.cash += guest.cash;
+      current.card += guest.card;
+      current.transfer += guest.transfer;
+      current.closingPrepayment += guest.closingPrepayment;
+      current.closingDebt += guest.closingDebt;
+      current.dailyRate += guest.dailyRate;
+      current.organization = current.organization || guest.organization;
+      return rooms;
+    }, new Map()).values(),
+  ).map((guest) => ({
+    ...guest,
+    fullName: guest.fullName.filter(Boolean).join("\n"),
+  })).sort(compareRoomRows);
+};
+
 const splitBalance = (balance) => ({
   prepayment: Math.max(0, balance),
   debt: Math.max(0, -balance),
@@ -853,31 +886,14 @@ const getDailyReport = async (req, res) => {
         closingDebt: balance.closing.debt,
       };
     });
-    const occupiedGuestRows = Array.from(
-      activeGuestRows.reduce((rooms, guest) => {
-        const key = String(guest.roomId || guest.roomNumber || "");
-        const current = rooms.get(key);
-        if (!current) {
-          rooms.set(key, { ...guest, fullName: [guest.fullName] });
-          return rooms;
-        }
-        current.fullName.push(guest.fullName);
-        current.guestCount += guest.guestCount;
-        current.openingPrepayment += guest.openingPrepayment;
-        current.openingDebt += guest.openingDebt;
-        current.cash += guest.cash;
-        current.card += guest.card;
-        current.transfer += guest.transfer;
-        current.closingPrepayment += guest.closingPrepayment;
-        current.closingDebt += guest.closingDebt;
-        current.dailyRate += guest.dailyRate;
-        current.organization = current.organization || guest.organization;
-        return rooms;
-      }, new Map()).values(),
-    ).map((guest) => ({
-      ...guest,
-      fullName: guest.fullName.filter(Boolean).join("\n"),
-    })).sort(compareRoomRows);
+    const occupiedGuestRows = groupDailyGuestRows(activeGuestRows);
+    const organizationGuestRows = groupDailyGuestRows(
+      activeGuestRows,
+      { byOrganization: true },
+    ).filter((guest) =>
+      (!roomFilters.korpus || guest.korpus === roomFilters.korpus) &&
+      (!roomFilters.floor || Number(guest.floor) === Number(roomFilters.floor)),
+    );
     const filteredOccupiedGuestRows = includeAllRooms
       ? occupiedGuestRows.filter((guest) => {
           const matchesKorpus = !roomFilters.korpus || guest.korpus === roomFilters.korpus;
@@ -956,6 +972,7 @@ const getDailyReport = async (req, res) => {
         total: groupedGuestRows.reduce((sum, row) => sum + row.closingDebt, 0),
       },
       guests: groupedGuestRows,
+      organizationGuests: organizationGuestRows,
     });
   } catch (error) {
     return response.serverError(res, error.message);
@@ -963,6 +980,7 @@ const getDailyReport = async (req, res) => {
 };
 
 module.exports = {
+  groupDailyGuestRows,
   calculateDailyGuestBalance,
   getClientSalesReport,
   getDailyActiveGuestFilter,
