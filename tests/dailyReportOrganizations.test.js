@@ -36,3 +36,27 @@ test("different organizations in a shared room stay separate in the organization
 test("organization table is empty when no guest has an organization", () => {
   assert.deepEqual(groupDailyGuestRows([row("Ali", undefined), row("Vali", " ")], { byOrganization: true }), []);
 });
+
+test("ordinary table excludes organization guests before room totals are calculated", () => {
+  const guests = [row("Oddiy mehmon", "", 500), row("Ali", "Tashkilot A", 900), row("Vali", "   ", 200)];
+  const ordinary = groupDailyGuestRows(guests, { ordinaryOnly: true });
+  assert.equal(ordinary.length, 1);
+  assert.equal(ordinary[0].fullName, "Oddiy mehmon\nVali");
+  assert.equal(ordinary[0].guestCount, 2);
+  for (const field of ["dailyRate", "openingDebt", "cash", "closingDebt"]) {
+    assert.equal(ordinary[0][field], 700);
+  }
+  const organizations = groupDailyGuestRows(guests, { byOrganization: true });
+  assert.equal(organizations[0].cash, 900);
+  assert.equal(groupDailyGuestRows(guests)[0].cash, 1600);
+});
+
+test("ordinary table is empty when a room only contains organization guests", () => {
+  assert.deepEqual(groupDailyGuestRows([row("Ali", "Tashkilot A")], { ordinaryOnly: true }), []);
+});
+
+test("guests without an organization field belong to the ordinary table", () => {
+  const ordinary = groupDailyGuestRows([row("Ali", undefined), row("Vali", null)], { ordinaryOnly: true });
+  assert.equal(ordinary[0].guestCount, 2);
+  assert.equal(ordinary[0].dailyRate, 200);
+});

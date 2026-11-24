@@ -84,11 +84,13 @@ const compareRoomRows = (a, b) => {
   });
 };
 
-const groupDailyGuestRows = (rows, { byOrganization = false } = {}) => {
+const groupDailyGuestRows = (rows, { byOrganization = false, ordinaryOnly = false } = {}) => {
   const sourceRows = byOrganization
     ? rows.filter((guest) => String(guest.organization || "").trim())
       .map((guest) => ({ ...guest, organization: String(guest.organization).trim() }))
-    : rows;
+    : ordinaryOnly
+      ? rows.filter((guest) => !String(guest.organization || "").trim())
+      : rows;
   return Array.from(
     sourceRows.reduce((rooms, guest) => {
       const roomKey = String(guest.roomId || guest.roomNumber || "");
@@ -894,6 +896,13 @@ const getDailyReport = async (req, res) => {
       (!roomFilters.korpus || guest.korpus === roomFilters.korpus) &&
       (!roomFilters.floor || Number(guest.floor) === Number(roomFilters.floor)),
     );
+    const ordinaryGuestRows = groupDailyGuestRows(
+      activeGuestRows,
+      { ordinaryOnly: true },
+    ).filter((guest) =>
+      (!roomFilters.korpus || guest.korpus === roomFilters.korpus) &&
+      (!roomFilters.floor || Number(guest.floor) === Number(roomFilters.floor)),
+    );
     const filteredOccupiedGuestRows = includeAllRooms
       ? occupiedGuestRows.filter((guest) => {
           const matchesKorpus = !roomFilters.korpus || guest.korpus === roomFilters.korpus;
@@ -973,6 +982,7 @@ const getDailyReport = async (req, res) => {
       },
       guests: groupedGuestRows,
       organizationGuests: organizationGuestRows,
+      ordinaryGuests: ordinaryGuestRows,
     });
   } catch (error) {
     return response.serverError(res, error.message);
