@@ -60,3 +60,26 @@ test("guests without an organization field belong to the ordinary table", () => 
   assert.equal(ordinary[0].guestCount, 2);
   assert.equal(ordinary[0].dailyRate, 200);
 });
+
+test("daily report preserves a single guest's check-in note including line breaks", () => {
+  const guest = { ...row("Ali", ""), note: "  Kechroq keladi\nNonushta kerak emas  " };
+  const result = groupDailyGuestRows([guest], { ordinaryOnly: true });
+  assert.equal(result[0].note, "Kechroq keladi\nNonushta kerak emas");
+  assert.equal(guest.note, "  Kechroq keladi\nNonushta kerak emas  ");
+});
+
+test("shared-room notes remain associated with their guests and separated by client type", () => {
+  const guests = [
+    { ...row("Ali", ""), note: "Kechroq keladi" },
+    { ...row("Vali", ""), note: "" },
+    { ...row("Soli", ""), note: "Nonushta kerak emas" },
+    { ...row("Anvar", "Tashkilot A"), note: "Shartnoma asosida" },
+  ];
+  const ordinary = groupDailyGuestRows(guests, { ordinaryOnly: true });
+  assert.equal(ordinary[0].note, "Ali: Kechroq keladi\nSoli: Nonushta kerak emas");
+  assert.equal(ordinary[0].guestCount, 3);
+  assert.equal(ordinary[0].cash, 300);
+  const organizations = groupDailyGuestRows(guests, { byOrganization: true });
+  assert.equal(organizations[0].note, "Shartnoma asosida");
+  assert.equal(groupDailyGuestRows([row("Ali", "")])[0].note, "");
+});

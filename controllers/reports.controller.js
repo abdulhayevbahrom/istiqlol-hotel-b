@@ -97,10 +97,11 @@ const groupDailyGuestRows = (rows, { byOrganization = false, ordinaryOnly = fals
       const key = byOrganization ? JSON.stringify([roomKey, guest.organization]) : roomKey;
       const current = rooms.get(key);
       if (!current) {
-        rooms.set(key, { ...guest, fullName: [guest.fullName] });
+        rooms.set(key, { ...guest, fullName: [guest.fullName], note: [String(guest.note || "").trim()] });
         return rooms;
       }
       current.fullName.push(guest.fullName);
+      current.note.push(String(guest.note || "").trim());
       current.guestCount += guest.guestCount;
       current.openingPrepayment += guest.openingPrepayment;
       current.openingDebt += guest.openingDebt;
@@ -115,6 +116,11 @@ const groupDailyGuestRows = (rows, { byOrganization = false, ordinaryOnly = fals
     }, new Map()).values(),
   ).map((guest) => ({
     ...guest,
+    note: guest.note.map((note, index) =>
+      note && guest.guestCount > 1
+        ? `${guest.fullName[index] || "Mehmon"}: ${note}`
+        : note,
+    ).filter(Boolean).join("\n"),
     fullName: guest.fullName.filter(Boolean).join("\n"),
   })).sort(compareRoomRows);
 };
@@ -811,7 +817,7 @@ const getDailyReport = async (req, res) => {
           .populate("room", "roomNumber floor korpus capacity activeGuestsCount category prices status")
           .populate("roomStays.room", "roomNumber floor korpus capacity category prices")
           .select(
-            "firstname lastname organization room roomStays stayDays billableDays dailyRate dailyRates totalAmount paidAmount debtAmount payments status vip checkInAt checkOutAt checkoutDueAt",
+            "firstname lastname organization note room roomStays stayDays billableDays dailyRate dailyRates totalAmount paidAmount debtAmount payments status vip checkInAt checkOutAt checkoutDueAt",
           )
           .sort({ "room.roomNumber": 1, createdAt: 1 })
           .lean(),
@@ -875,6 +881,7 @@ const getDailyReport = async (req, res) => {
         floor: roomDoc.floor || "-",
         korpus: roomDoc.korpus || "-",
         organization: String(guest.organization || "").trim(),
+        note: String(guest.note || "").trim(),
         guestCount: 1,
         dailyRate,
         breakfast: 0,
